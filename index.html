@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kristina's XP OS</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'Tahoma', sans-serif;
+            background: url('https://upload.wikimedia.org/wikipedia/en/2/27/Bliss_%28Windows_XP%29.png') no-repeat center center fixed;
+            background-size: cover;
+            user-select: none;
+            touch-action: none;
+        }
+
+        #desktop {
+            display: flex;
+            flex-direction: column;
+            flex-wrap: wrap;
+            height: calc(100vh - 40px);
+            padding: 15px;
+            align-content: flex-start;
+        }
+
+        .icon {
+            width: 90px;
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            cursor: pointer;
+            text-shadow: 1px 1px 3px black;
+        }
+
+        .icon:active, .icon:hover {
+            background-color: rgba(0, 85, 234, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            border-radius: 4px;
+        }
+
+        .icon-img {
+            display: block;
+            font-size: 42px; 
+            margin: 0 auto 5px auto;
+            filter: drop-shadow(2px 2px 4px rgba(0,0,0,0.6));
+        }
+
+        .icon-text {
+            font-size: 13px;
+            padding: 2px 4px;
+            background: rgba(0,0,0,0.2); /* Чуть темнее фон текста */
+            border-radius: 4px;
+            line-height: 1.4;
+        }
+
+        .window {
+            position: absolute;
+            background-color: #ECE9D8;
+            border: 1px solid #0055EA;
+            border-radius: 8px 8px 0 0;
+            box-shadow: 6px 6px 20px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+            
+            /* --- НОВЫЕ РАЗМЕРЫ ОКОН --- */
+            width: 90vw;            /* 90% от ширины экрана */
+            max-width: 1200px;      /* Но не шире 1200 пикселей (для больших мониторов) */
+            height: 75vh;           /* 75% от высоты экрана */
+            min-width: 300px;
+            min-height: 250px;
+            /* --------------------------- */
+            
+            top: 5vh;               /* Чуть ниже верха */
+            left: 5vw;              /* Чуть правее левого края */
+            display: none;
+            user-select: none;
+            z-index: 100;
+        }
+
+        .title-bar {
+            background: linear-gradient(to bottom, #245EDC 0%, #3E87EB 12%, #245EDC 100%);
+            height: 32px;
+            flex-shrink: 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 8px;
+            cursor: default;
+            border-radius: 7px 7px 0 0;
+        }
+
+        .title-bar-text {
+            color: white;
+            font-weight: bold;
+            font-size: 15px;
+            margin-left: 5px;
+            text-shadow: 1px 1px 2px black;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            pointer-events: none;
+            font-family: 'Trebuchet MS', sans-serif;
+        }
+
+        .title-bar-controls {
+            display: flex;
+            gap: 4px;
+        }
+
+        .control-btn {
+            width: 24px;
+            height: 24px;
+            border: 1px solid white;
+            border-radius: 3px;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: inset 1px 1px 1px rgba(255,255,255,0.4);
+        }
+        
+        .control-btn:hover { opacity: 0.9; }
+        .close-btn { background: linear-gradient(#E07563, #D64228); }
+        .max-btn, .min-btn { background: linear-gradient(#7AAAEB, #3573D5); }
+        .min-btn { align-items: flex-end; line-height: 0.6; }
+
+        .window-content {
+            flex-grow: 1;
+            background: white;
+            position: relative;
+            padding: 3px;
+            border-top: 1px solid #999;
+        }
+
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: 1px solid #777;
+            background: #fff; /* Чтобы не было прозрачности при загрузке */
+        }
+
+        /* Слои для Drag & Drop */
+        .drag-blocker {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: transparent;
+            display: none;
+            z-index: 999;
+        }
+
+        /* Ресайзеры (изменение размера) */
+        .resizer-right {
+            width: 8px; height: 100%;
+            position: absolute; right: -4px; top: 0;
+            cursor: e-resize; z-index: 10;
+        }
+        .resizer-bottom {
+            height: 8px; width: 100%;
+            position: absolute; bottom: -4px; left: 0;
+            cursor: s-resize; z-index: 10;
+        }
+        .resizer-both {
+            width: 20px; height: 20px;
+            position: absolute; right: 1px; bottom: 1px;
+            cursor: se-resize; z-index: 20;
+            background: linear-gradient(135deg, transparent 50%, #888 50%, #888 55%, transparent 55%, transparent 65%, #888 65%, #888 70%, transparent 70%);
+        }
+
+        /* Taskbar */
+        #taskbar {
+            position: absolute; bottom: 0; left: 0; width: 100%; height: 38px;
+            background: linear-gradient(to bottom, #245EDB 0%, #3F8CF3 10%, #245EDB 20%, #245EDB 100%);
+            border-top: 2px solid #3F8CF3;
+            display: flex; align-items: center; z-index: 99999;
+            box-shadow: 0 -2px 5px rgba(0,0,0,0.3);
+        }
+
+        #start-button {
+            width: 110px; height: 100%;
+            background: linear-gradient(to bottom, #3C8D44 0%, #9dd186 5%, #3C8D44 100%);
+            border-radius: 0 14px 14px 0;
+            display: flex; align-items: center; justify-content: center;
+            color: white; font-weight: bold; font-style: italic; font-size: 15px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+            cursor: pointer;
+            box-shadow: 3px 0 5px rgba(0,0,0,0.4);
+            margin-right: 10px;
+            padding-left: 5px;
+        }
+        
+        #start-button:hover { filter: brightness(1.1); }
+        #start-button:active { filter: brightness(0.9); box-shadow: inset 2px 2px 5px rgba(0,0,0,0.6); }
+
+        #taskbar-apps {
+            display: flex; flex-grow: 1; padding: 4px 5px; overflow-x: auto;
+            scrollbar-width: none;
+        }
+        #taskbar-apps::-webkit-scrollbar { display: none; }
+
+        .taskbar-item {
+            background: #3A7FDF;
+            color: white; width: 160px; padding: 0 10px;
+            margin-right: 4px; border-radius: 4px; height: 100%;
+            display: flex; align-items: center;
+            font-size: 12px; cursor: pointer;
+            border: 1px solid #1a4d94;
+            box-shadow: inset 1px 1px 2px rgba(255,255,255,0.3);
+            white-space: nowrap; overflow: hidden;
+            transition: background 0.1s;
+        }
+
+        .taskbar-item:hover { background: #5a9ceb; }
+        .taskbar-item.active {
+            background: #1e529e;
+            box-shadow: inset 2px 2px 5px rgba(0,0,0,0.5);
+            font-weight: bold;
+        }
+
+        #clock {
+            padding: 0 15px; color: white; background: #0F83D6; height: 100%;
+            display: flex; align-items: center; border-left: 1px solid #0b4e85;
+            box-shadow: inset 2px 2px 5px rgba(0,0,0,0.2);
+            font-size: 13px; font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="desktop">
+        <!-- Иконки на рабочем столе -->
+        <div class="icon" onclick="openWindow('win-about', 'https://kristinawzev152.github.io/AboutKristina/', 'About Kristina')">
+            <span class="icon-img">💖</span><span class="icon-text">About<br>Kristina</span>
+        </div>
+        <div class="icon" onclick="openWindow('win-mina', 'https://kristinawzev152.github.io/Minakraft/', 'Minakraft')">
+            <span class="icon-img">🧱</span><span class="icon-text">Minakraft</span>
+        </div>
+        <div class="icon" onclick="openWindow('win-chicken', 'https://kristinawzev152.github.io/DancingChickens/', 'Dancing<br>Chickens')">
+            <span class="icon-img">🐔</span><span class="icon-text">Dancing<br>Chickens</span>
+        </div>
+        <div class="icon" onclick="openWindow('win-chat', 'https://kristinawzev152.github.io/-/', 'Chat with<br>Giant')">
+            <span class="icon-img">👹</span><span class="icon-text">Chat with<br>Giant</span>
+        </div>
+    </div>
+
+    <!-- Панель задач -->
+    <div id="taskbar">
+        <div id="start-button">🏁 Start</div>
+        <div id="taskbar-apps"></div>
+        <div id="clock">00:00</div>
+    </div>
+
+    <script>
+        let zIndexCounter = 100;
+        let isMaximized = {};
+
+        // Функция открытия большого окна
+        function openWindow(id, url, title) {
+            let win = document.getElementById(id);
+            
+            if (!win) {
+                win = document.createElement('div');
+                win.id = id;
+                win.className = 'window';
+                
+                // Центрируем окно при открытии
+                const offsetX = (window.innerWidth * 0.05) + (Math.random() * 30);
+                const offsetY = (window.innerHeight * 0.05) + (Math.random() * 30);
+                win.style.left = offsetX + 'px';
+                win.style.top = offsetY + 'px';
+
+                win.innerHTML = `
+                    <div class="title-bar" onmousedown="dragStart(event, '${id}')" ontouchstart="dragStart(event, '${id}')">
+                        <div class="title-bar-text">${title}</div>
+                        <div class="title-bar-controls">
+                            <div class="control-btn min-btn" onclick="minimize('${id}')">_</div>
+                            <div class="control-btn max-btn" onclick="toggleMax('${id}')">⬜</div>
+                            <div class="control-btn close-btn" onclick="closeWin('${id}')">X</div>
+                        </div>
+                    </div>
+                    <div class="window-content">
+                        <div class="drag-blocker"></div> 
+                        <iframe src="${url}" allow="autoplay; fullscreen"></iframe>
+                    </div>
+                    <!-- Ресайзеры -->
+                    <div class="resizer-right" onmousedown="initResize(event, '${id}', 'right')" ontouchstart="initResize(event, '${id}', 'right')"></div>
+                    <div class="resizer-bottom" onmousedown="initResize(event, '${id}', 'bottom')" ontouchstart="initResize(event, '${id}', 'bottom')"></div>
+                    <div class="resizer-both" onmousedown="initResize(event, '${id}', 'both')" ontouchstart="initResize(event, '${id}', 'both')"></div>
+                `;
+                
+                // Клик или касание поднимают окно вверх
+                win.onmousedown = () => activateWindow(id);
+                win.ontouchstart = () => activateWindow(id);
+
+                document.body.appendChild(win);
+                createTaskbarItem(id, title);
+            }
+            win.style.display = 'flex';
+            activateWindow(id);
+        }
+
+        function activateWindow(id) {
+            zIndexCounter++;
+            const win = document.getElementById(id);
+            if(win) win.style.zIndex = zIndexCounter;
+            
+            document.querySelectorAll('.taskbar-item').forEach(el => el.classList.remove('active'));
+            const taskItem = document.getElementById('task-' + id);
+            if(taskItem) taskItem.classList.add('active');
+        }
+
+        function closeWin(id) {
+            const win = document.getElementById(id);
+            if (win) win.remove();
+            const task = document.getElementById('task-' + id);
+            if (task) task.remove();
+        }
+
+        function minimize(id) {
+            const win = document.getElementById(id);
+            if (win) win.style.display = 'none';
+            document.getElementById('task-' + id).classList.remove('active');
+        }
+
+        function toggleMax(id) {
+            const win = document.getElementById(id);
+            if (!isMaximized[id]) {
+                // Запоминаем размеры
+                win.dataset.prevCss = win.getAttribute('style'); 
+                
+                win.style.top = '0';
+                win.style.left = '0';
+                win.style.width = '100vw';
+                win.style.maxWidth = 'none';
+                win.style.height = 'calc(100vh - 38px)'; // Учет панели задач
+                win.style.zIndex = zIndexCounter + 1; // Всегда сверху
+                
+                isMaximized[id] = true;
+            } else {
+                // Восстанавливаем
+                win.setAttribute('style', win.dataset.prevCss);
+                win.style.zIndex = zIndexCounter; 
+                isMaximized[id] = false;
+            }
+        }
+
+        function createTaskbarItem(id, title) {
+            const bar = document.getElementById('taskbar-apps');
+            const item = document.createElement('div');
+            item.id = 'task-' + id;
+            item.className = 'taskbar-item';
+            item.innerText = title;
+            item.onclick = function() {
+                const win = document.getElementById(id);
+                if (win.style.display === 'none') {
+                    win.style.display = 'flex';
+                    activateWindow(id);
+                } else {
+                    if (win.style.zIndex == zIndexCounter && !isMaximized[id]) {
+                        minimize(id); // Если активно, но не свернуто -> свернуть
+                    } else {
+                        activateWindow(id);
+                    }
+                }
+            };
+            bar.appendChild(item);
+        }
+
+        /* --- DRAG (Перемещение) --- */
+        let dragItem = null;
+        let dragOffX = 0, dragOffY = 0;
+
+        function dragStart(e, id) {
+            if (isMaximized[id]) return;
+            if(e.target.classList.contains('control-btn')) return;
+
+            e.preventDefault(); 
+            dragItem = document.getElementById(id);
+            activateWindow(id);
+            dragItem.querySelector('.drag-blocker').style.display = 'block';
+
+            let cX = e.clientX || e.touches[0].clientX;
+            let cY = e.clientY || e.touches[0].clientY;
+            let rect = dragItem.getBoundingClientRect();
+            dragOffX = cX - rect.left;
+            dragOffY = cY - rect.top;
+
+            document.addEventListener('mousemove', dragging);
+            document.addEventListener('touchmove', dragging, {passive: false});
+            document.addEventListener('mouseup', dragEnd);
+            document.addEventListener('touchend', dragEnd);
+        }
+
+        function dragging(e) {
+            if (!dragItem) return;
+            e.preventDefault();
+            let cX = e.clientX || (e.touches ? e.touches[0].clientX : 0);
+            let cY = e.clientY || (e.touches ? e.touches[0].clientY : 0);
+            
+            // Защита от утаскивания вверх за экран
+            let nextY = cY - dragOffY;
+            if(nextY < 0) nextY = 0; 
+            
+            dragItem.style.left = (cX - dragOffX) + 'px';
+            dragItem.style.top = nextY + 'px';
+        }
+
+        function dragEnd() {
+            if (dragItem) dragItem.querySelector('.drag-blocker').style.display = 'none';
+            dragItem = null;
+            document.removeEventListener('mousemove', dragging);
+            document.removeEventListener('touchmove', dragging);
+            document.removeEventListener('mouseup', dragEnd);
+            document.removeEventListener('touchend', dragEnd);
+        }
+
+        /* --- RESIZE (Изменение размера) --- */
+        let resWin = null;
+        let resType = '';
+        let startX, startY, startW, startH;
+
+        function initResize(e, id, type) {
+            if (isMaximized[id]) return;
+            e.stopPropagation(); e.preventDefault();
+            resWin = document.getElementById(id);
+            resType = type;
+            activateWindow(id);
+            resWin.querySelector('.drag-blocker').style.display = 'block';
+
+            let cX = e.clientX || e.touches[0].clientX;
+            let cY = e.clientY || e.touches[0].clientY;
+            startX = cX; startY = cY;
+            startW = parseInt(window.getComputedStyle(resWin).width, 10);
+            startH = parseInt(window.getComputedStyle(resWin).height, 10);
+
+            document.addEventListener('mousemove', resizing);
+            document.addEventListener('touchmove', resizing, {passive: false});
+            document.addEventListener('mouseup', stopResize);
+            document.addEventListener('touchend', stopResize);
+        }
+
+        function resizing(e) {
+            if (!resWin) return;
+            e.preventDefault();
+            let cX = e.clientX || (e.touches ? e.touches[0].clientX : 0);
+            let cY = e.clientY || (e.touches ? e.touches[0].clientY : 0);
+
+            if (resType === 'right' || resType === 'both') {
+                resWin.style.width = (startW + (cX - startX)) + 'px';
+            }
+            if (resType === 'bottom' || resType === 'both') {
+                resWin.style.height = (startH + (cY - startY)) + 'px';
+            }
+        }
+
+        function stopResize() {
+            if (resWin) resWin.querySelector('.drag-blocker').style.display = 'none';
+            resWin = null;
+            document.removeEventListener('mousemove', resizing);
+            document.removeEventListener('touchmove', resizing);
+            document.removeEventListener('mouseup', stopResize);
+            document.removeEventListener('touchend', stopResize);
+        }
+
+        // Время
+        setInterval(() => {
+            const d = new Date();
+            const timeStr = d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+            document.getElementById('clock').innerText = timeStr;
+        }, 1000);
+
+        document.getElementById('start-button').onclick = () => {
+            alert("✨ Сайт Кристины ✨\nПочувствуй атмосферу Windows XP!");
+        };
+    </script>
+</body>
+</html>
